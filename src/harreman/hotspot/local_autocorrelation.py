@@ -11,7 +11,10 @@ from tqdm import tqdm
 from importlib.resources import files
 
 from . import models
-from ..preprocessing.anndata import counts_from_anndata
+from ..preprocessing.anndata import (
+    counts_from_anndata,
+    warn_restricted_num_umi,
+)
 from ..tools.knn import make_weights_non_redundant
 
 
@@ -79,7 +82,12 @@ def compute_local_autocorrelation(
     species : {"mouse", "human"}, optional (default: "mouse")
         Species used to select the correct metabolic gene list if `use_metabolic_genes=True`.
     umi_counts_obs_key : str, optional
-        Key in `adata.obs` with total UMI counts per cell. If `None`, inferred from the expression matrix.
+        Key in `adata.obs` with the per-cell library size (total UMI counts) used by the
+        `danb`, `normal` and `bernoulli` models. If `None`, the library size is the per-cell
+        sum over the analysed genes. When the analysis is restricted by `genes`,
+        `use_metabolic_genes` or `database_varm_key`, that sum covers only those genes and
+        can differ substantially from the full library size, so a warning is emitted; pass
+        e.g. ``"total_counts"`` to use the full library size.
     permutation_test : bool, optional (default: False)
         Whether to compute an empirical p-value and null distribution by permuting the data.
     M : int, optional (default: 1000)
@@ -110,6 +118,7 @@ def compute_local_autocorrelation(
     sample_specific = 'sample_key' in adata.uns
     
     # Gene selection
+    restricted_genes = genes is not None or use_metabolic_genes or database_varm_key is not None
     if use_metabolic_genes and genes is None:
         genes = pd.Index(load_metabolic_genes(species)).intersection(adata.var_names)
     elif database_varm_key is not None and genes is None:
@@ -139,7 +148,13 @@ def compute_local_autocorrelation(
     genes = genes[~mask]
 
     # UMI counts
+    # Without umi_counts_obs_key this is the sum over the analysed genes only, which differs
+    # from the full library size when the genes are restricted.
     num_umi = counts.sum(axis=0) if umi_counts_obs_key is None else np.asarray(adata.obs[umi_counts_obs_key])
+    if restricted_genes and umi_counts_obs_key is None and model not in (None, "none"):
+        warn_restricted_num_umi(
+            adata, "compute_local_autocorrelation", f"{len(genes)} analysed genes"
+        )
     adata.uns['umi_counts'] = num_umi
 
     # Convert to tensors

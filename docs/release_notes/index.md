@@ -7,6 +7,20 @@ to [Semantic Versioning]. Full commit history is available in the
 
 ## Version 0.1
 
+### Unreleased
+
+#### New Features
+- `compute_cell_communication` and `compute_ct_cell_communication` accept `umi_counts_obs_key`, as
+  `compute_local_autocorrelation` already did, to use the full per-cell library size (e.g. `"total_counts"`) in the
+  `danb`, `normal` and `bernoulli` models. The key is stored in `adata.uns`, so the interacting-cell scores and the
+  result tables use the same library size.
+- A `UserWarning` is emitted when the library size is the sum over a restricted set of analysed genes and enters a
+  model: Hotspot with `genes`, `use_metabolic_genes` or `database_varm_key` (as in
+  `apply_gene_filtering(autocorrelation_filt=True)`), the parametric cell-cell communication test, and the centered
+  permutation test (`center_counts_for_np_test=True`). That sum can track the tested genes and depends on the rest
+  of the interaction database. The default is unchanged and results are identical to 0.1.4 unless
+  `umi_counts_obs_key` is passed.
+
 ### 0.1.4
 
 #### Bug Fixes
